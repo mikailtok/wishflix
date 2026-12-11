@@ -63,7 +63,7 @@
                 <p class="wish-section__subtitle">Filtres, navigation et cards dynamiques</p>
             </div>
             <div class="wish-section__actions">
-                <div class="wish-home__filters">
+                <form method="GET" action="{{ route('home') }}" class="wish-home__filters">
                     <label class="form-control wish-home__search" for="game-search">
                         <span class="label-text">Rechercher</span>
                         <input id="game-search" type="search" class="input input-bordered" placeholder="Titre ou mot-cle" />
@@ -71,16 +71,19 @@
 
                     <label class="form-control" for="game-category">
                         <span class="label-text">Categorie</span>
-                        <select id="game-category" class="select select-bordered">
-                            <option value="all">Toutes</option>
-                            <option value="RPG">RPG</option>
-                            <option value="Action">Action</option>
-                            <option value="Aventure">Aventure</option>
+                        <select id="game-category" name="category" class="select select-bordered">
+                            <option value="">Toutes</option>
+                            @foreach ($categories as $category)
+                                <option value="{{ $category->id }}" @selected(request('category') == $category->id)>
+                                    {{ $category->name }}
+                                </option>
+                            @endforeach
                         </select>
                     </label>
 
-                    <button class="btn btn-secondary">Disponibles uniquement</button>
-                </div>
+                    <button type="button" class="btn btn-secondary">Disponibles uniquement</button>
+                    <button type="submit" class="btn btn-primary">Filtrer</button>
+                </form>
             </div>
         </header>
 
