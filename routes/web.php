@@ -10,6 +10,12 @@ Route::get('/game/{id}', [GameController::class, 'show'])
     ->whereNumber('id')
     ->name('games.show');
 
+Route::get('/games/create', [GameController::class, 'create'])
+    ->name('games.create');
+
+Route::post('/games', [GameController::class, 'store'])
+    ->name('games.store');
+
 Route::get('/wishlist', [GameController::class, 'wishlist'])
     ->name('wishlist');
 

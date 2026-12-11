@@ -12,6 +12,7 @@
             Wishlist
             <span class="badge badge-secondary badge-sm">3</span>
         </a>
+        <a href="{{ route('games.create') }}" class="btn btn-sm btn-primary btn-outline">Nouveau jeu</a>
     </nav>
 
     <div class="navbar-end wishflix-shell__user">

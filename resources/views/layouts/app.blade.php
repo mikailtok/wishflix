@@ -18,6 +18,7 @@
         @include('partials.nav')
 
       <main class="wishflix-main" id="contenu-principal">
+        @include('partials.flash')
         @yield('content')
       </main>
 

@@ -4,7 +4,10 @@ namespace App\Http\Controllers;
 
 use App\Models\Category;
 use App\Models\Game;
+use App\Models\Platform;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
+use Illuminate\Validation\Rule;
 
 class GameController extends Controller
 {
@@ -35,6 +38,36 @@ class GameController extends Controller
     public function show(int $id)
     {
         return view('game-detail', ['game' => Game::findOrFail($id)]);
+    }
+
+    public function create()
+    {
+        return view('games.create', [
+            'categories' => Category::all(),
+            'platforms' => Platform::all(),
+        ]);
+    }
+
+    public function store(Request $request)
+    {
+        $validated = $request->validate([
+            'title' => ['required', 'string', 'max:150'],
+            'synopsis' => ['required', 'string'],
+            'release_year' => ['required', 'integer', 'between:1970,2100'],
+            'rating' => ['required', 'numeric', 'between:0,10'],
+            'playtime_hours' => ['required', 'integer', 'min:0'],
+            'cover_url' => ['required', 'url'],
+            'status' => ['required', Rule::in(['released', 'upcoming', 'early_access'])],
+            'category_id' => ['required', 'exists:categories,id'],
+            'platform_ids' => ['nullable', 'array'],
+            'platform_ids.*' => ['exists:platforms,id'],
+            'featured' => ['boolean'],
+        ]);
+
+        $game = Game::create(Arr::except($validated, 'platform_ids'));
+        $game->platforms()->sync($validated['platform_ids'] ?? []);
+
+        return redirect()->route('games.show', $game)->with('success', 'Jeu créé !');
     }
 
     public function wishlist()
