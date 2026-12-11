@@ -132,3 +132,42 @@ Pour `?page=3` avec 5 par page : `limit 5 offset 10` (vérifié avec `toSql()`).
 `get_class($p)` = `Illuminate\Pagination\LengthAwarePaginator`.
 
 **Q9** — Le navigateur demande `/?page=2`. Dans `paginate`, `resolveCurrentPage` lit `page=2`, puis `getCountForPagination` fait un `count(*)` pour connaître le total. `forPage(2, 5)` ajoute `limit 5 offset 5`, et la requête récupère les 5 jeux de la page. Le tout est emballé dans un `LengthAwarePaginator` (résultats + total + page courante). La vue boucle dessus comme sur une Collection, et `links()` génère les liens à partir du total et de la page courante.
+
+## Séance 5 — Sous le capot
+
+### C1 — Qui refuse la requête sans jeton ?
+
+`Illuminate/Foundation/Http/Middleware/ValidateCsrfToken.php` : dans Laravel 13, cette classe est dépréciée et hérite de `PreventRequestForgery.php` (l'ancien `VerifyCsrfToken`) → `handle`, `isReading`, `hasValidOrigin`, `tokensMatch`, `getTokenFromRequest`.
+
+La requête passe si l'une de ces conditions est vraie (sinon `TokenMismatchException`, donc la 419) :
+
+1. `isReading` : la méthode est `HEAD`, `GET` ou `OPTIONS`
+2. `runningUnitTests` : on est dans les tests
+3. `inExceptArray` : l'URL est dans les exceptions
+4. `hasValidOrigin` : le header `Sec-Fetch-Site` vaut `same-origin` (nouveauté de Laravel 13 : un navigateur récent qui envoie le formulaire depuis le même site passe même sans `_token`)
+5. `tokensMatch` : le jeton envoyé est égal au jeton de la session (`hash_equals`)
+
+Un `GET` n'est jamais vérifié, parce qu'il est censé seulement lire des données et ne rien modifier.
+
+Le `_token` est comparé à `$request->session()->token()`, le jeton stocké dans la session de l'utilisateur. `getTokenFromRequest` le cherche dans `_token`, puis dans le header `X-CSRF-TOKEN`, puis dans le cookie `X-XSRF-TOKEN`.
+
+### C2 — Comment `_method=PUT` devient un PUT ?
+
+`vendor/symfony/http-foundation/Request.php` → `getMethod`, `enableHttpMethodParameterOverride`
+
+Le champ `_method` n'est lu que si :
+
+- la vraie méthode est `POST`
+- et `$httpMethodParameterOverride` est activé. Laravel l'active avec `enableHttpMethodParameterOverride()` dans `Illuminate/Foundation/Http/Kernel.php` → `handle`.
+
+La valeur doit aussi être une méthode autorisée : `GET`, `HEAD`, `CONNECT` et `TRACE` sont refusées.
+
+Un `GET` avec `_method=DELETE` reste un `GET` : la condition `'POST' !== $this->method` renvoie directement la vraie méthode. On ne peut donc pas supprimer avec un simple lien.
+
+### C3 — Comment `{game}` devient un `Game` ?
+
+`Illuminate/Routing/ImplicitRouteBinding.php` → `resolveForRoute`, puis `Illuminate/Database/Eloquent/Model.php` → `resolveRouteBinding`
+
+- Laravel parcourt les paramètres de la méthode du contrôleur avec `signatureParameters(['subClass' => UrlRoutable::class])` : seuls les paramètres dont le **type** implémente `UrlRoutable` sont gardés, ce qui est le cas de `Model`. Le nom du paramètre (`$game`) doit correspondre à `{game}`.
+- Il crée une instance vide du modèle (`$container->make(...)`) et appelle `resolveRouteBinding($value)`, qui fait `resolveRouteBindingQuery(...)->first()` (un `where id = ?`).
+- Si rien n'est trouvé, il lance une `ModelNotFoundException`, que le gestionnaire d'exceptions transforme en `NotFoundHttpException`, d'où la 404.
