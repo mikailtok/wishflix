@@ -13,6 +13,7 @@
             <span class="badge badge-secondary badge-sm">3</span>
         </a>
         <a class="wishflix-shell__link" href="{{ route('categories.index') }}">Catégories</a>
+        <a class="wishflix-shell__link" href="{{ route('platforms.index') }}">Plateformes</a>
         <a href="{{ route('games.create') }}" class="btn btn-sm btn-primary btn-outline">Nouveau jeu</a>
     </nav>
 
