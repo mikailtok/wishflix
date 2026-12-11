@@ -14,7 +14,8 @@ class GameController extends Controller
             ->with(['category', 'platforms'])
             ->when($request->query('category'), fn ($query, $id) =>
                 $query->where('category_id', $id))
-            ->get();
+            ->paginate(9)
+            ->withQueryString();
         $featured = Game::where('featured', true)->first();
         $topRated = Game::with(['category', 'platforms'])
             ->orderByDesc('rating')
@@ -23,7 +24,7 @@ class GameController extends Controller
 
         return view('home', [
             'games' => $games,
-            'categories' => Category::all(),
+            'categories' => Category::withCount('games')->get(),
             'featured' => $featured,
             'topRated' => $topRated,
         ]);

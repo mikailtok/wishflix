@@ -75,7 +75,7 @@
                             <option value="">Toutes</option>
                             @foreach ($categories as $category)
                                 <option value="{{ $category->id }}" @selected(request('category') == $category->id)>
-                                    {{ $category->name }}
+                                    {{ $category->name }} ({{ $category->games_count }})
                                 </option>
                             @endforeach
                         </select>
@@ -91,11 +91,11 @@
             <div class="stats shadow wish-home__stats" role="group" aria-label="Statistiques catalogue">
                 <div class="stat">
                     <div class="stat-title">Jeux disponibles</div>
-                    <div class="stat-value text-primary">{{ $games->count() }}</div>
+                    <div class="stat-value text-primary">{{ $categories->sum('games_count') }}</div>
                 </div>
                 <div class="stat">
                     <div class="stat-title">Resultats filtres</div>
-                    <div class="stat-value text-secondary">{{ $games->count() }}</div>
+                    <div class="stat-value text-secondary">{{ $games->total() }}</div>
                 </div>
                 <div class="stat">
                     <div class="stat-title">Ma wishlist</div>
@@ -111,6 +111,10 @@
                 @empty
                     <p>Aucun jeu disponible.</p>
                 @endforelse
+            </div>
+
+            <div class="flex justify-center my-8">
+                {{ $games->links() }}
             </div>
         </div>
     </section>
