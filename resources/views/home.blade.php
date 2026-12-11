@@ -66,7 +66,7 @@
                 <form method="GET" action="{{ route('home') }}" class="wish-home__filters">
                     <label class="form-control wish-home__search" for="game-search">
                         <span class="label-text">Rechercher</span>
-                        <input id="game-search" type="search" class="input input-bordered" placeholder="Titre ou mot-cle" />
+                        <input id="game-search" type="search" name="search" value="{{ request('search') }}" class="input input-bordered" placeholder="Titre ou mot-cle" />
                     </label>
 
                     <label class="form-control" for="game-category">
@@ -83,6 +83,7 @@
 
                     <button type="button" class="btn btn-secondary">Disponibles uniquement</button>
                     <button type="submit" class="btn btn-primary">Filtrer</button>
+                    <a href="{{ route('home') }}" class="btn btn-ghost">Réinitialiser</a>
                 </form>
             </div>
         </header>

@@ -14,6 +14,8 @@ class GameController extends Controller
             ->with(['category', 'platforms'])
             ->when($request->query('category'), fn ($query, $id) =>
                 $query->where('category_id', $id))
+            ->when($request->query('search'), fn ($query, $search) =>
+                $query->where('title', 'like', "%{$search}%"))
             ->paginate(9)
             ->withQueryString();
         $featured = Game::where('featured', true)->first();
