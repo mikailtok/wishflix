@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\GameController;
 use Illuminate\Support\Facades\Route;
 
@@ -11,6 +12,7 @@ Route::get('/game/{id}', [GameController::class, 'show'])
     ->name('games.show');
 
 Route::resource('games', GameController::class)->except(['index', 'show']);
+Route::resource('categories', CategoryController::class)->except(['show']);
 
 Route::get('/wishlist', [GameController::class, 'wishlist'])
     ->name('wishlist');
