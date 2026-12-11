@@ -76,3 +76,59 @@ La deuxième lecture n'en ajoute pas : `getRelationValue` voit que `relationLoad
 **Q18** — Avec 20 jeux : 1 requête pour `Game::all()` + 1 requête par jeu pour sa catégorie, soit **21 requêtes** (vérifié dans Tinker avec `DB::getQueryLog()`). C'est le problème N+1.
 
 **Q19** — Quand la vue lit `$game->category`, PHP ne trouve pas de propriété `category` et appelle `__get`, qui appelle `getAttribute`. Ce n'est pas une colonne, mais c'est une relation : `getRelationValue` vérifie d'abord si la relation est déjà en mémoire. Si non, `getRelationshipFromMethod` appelle ma méthode `category()`, qui renvoie un `BelongsTo`. `getResults()` exécute la requête `select * from categories where id = ? limit 1`. Le résultat est stocké avec `setRelation`, et les lectures suivantes ne refont pas de requête.
+
+## Séance 4 — N+1
+
+Mesuré sur l'accueil (20 jeux seedés), onglet Queries de la Debugbar.
+
+**Avant** (étape A3.3) : **61 requêtes**.
+Deux requêtes se répètent 27 fois, une fois par carte (20 jeux du catalogue + 6 « Mieux notés » + le jeu à la une) :
+
+```sql
+select * from "categories" where "categories"."id" = ? limit 1
+select "platforms".*, ... from "platforms" inner join "game_platform" ... where "game_platform"."game_id" = ?
+```
+
+**Après** `with(['category', 'platforms'])` sur le catalogue et sur « Mieux notés » (étape A4.3) : **13 requêtes**, soit 48 requêtes de moins.
+
+Avec `with()`, Laravel ne fait plus une requête par jeu au moment de l'affichage. Il charge toutes les catégories d'un coup avant la boucle, avec un `where "categories"."id" in (1, 2, 3, 4)`, et fait de même pour les plateformes avec `where "game_platform"."game_id" in (...)`.
+
+> Les cartes affichent aussi les plateformes : c'est pour ça que `platforms` est chargé en plus de `category`.
+
+## Séance 4 — Sous le capot
+
+### C1 — D'où vient `when()`
+
+**Q1** — `Illuminate/Database/Eloquent/Builder.php` (`use BuildsQueries`) → `Illuminate/Database/Concerns/BuildsQueries.php` (`use Conditionable`) → `Illuminate/Conditionable/Traits/Conditionable.php` (namespace `Illuminate\Support\Traits`) → `when`.
+
+**Q2** — `Conditionable.php` → `when`
+Si la valeur est « falsy » (`null`, `''`), ni le callback ni le `$default` ne sont appelés, et `when` renvoie `$this`, c'est-à-dire la requête inchangée. On peut donc continuer à chaîner `->orderByDesc(...)` sans erreur.
+
+**Q3** — `return $callback($this, $value) ?? $this;`
+La closure reçoit la requête en cours (`$query`) et la valeur (`$id`). Si elle ne renvoie rien (`null`), le `?? $this` renvoie quand même la requête. Comme le builder est modifié par référence, le `where` ajouté reste en place.
+
+**Q4** — Prédiction : `select * from "games" where "featured" = ?`, car le `when(null, ...)` n'ajoute rien.
+Le `toSql()` réel donne exactement `select * from "games" where "featured" = ?`.
+
+### C2 — Comment `paginate()` fabrique les pages
+
+**Q5** — `Illuminate/Database/Eloquent/Builder.php` → `paginate`
+
+- `Paginator::resolveCurrentPage($pageName)` lit le numéro de page dans l'URL (`?page=`), avec 1 par défaut.
+- `getCountForPagination()` exécute le `count(*)` qui donne le nombre total de résultats (et donc de pages).
+- `forPage($page, $perPage)` ajoute le `limit` et l'`offset` pour ne récupérer que les lignes de la page.
+
+**Q6** — `Game::paginate(5)` : **2 requêtes**.
+
+```sql
+select count(*) as "aggregate" from "games"
+select * from "games" limit 5 offset 0
+```
+
+**Q7** — `Illuminate/Database/Query/Builder.php` → `forPage` : `$this->offset(($page - 1) * $perPage)->limit($perPage)`.
+Pour `?page=3` avec 5 par page : `limit 5 offset 10` (vérifié avec `toSql()`).
+
+**Q8** — `total()` = 20, `currentPage()` = 1, `lastPage()` = 4, `perPage()` = 5.
+`get_class($p)` = `Illuminate\Pagination\LengthAwarePaginator`.
+
+**Q9** — Le navigateur demande `/?page=2`. Dans `paginate`, `resolveCurrentPage` lit `page=2`, puis `getCountForPagination` fait un `count(*)` pour connaître le total. `forPage(2, 5)` ajoute `limit 5 offset 5`, et la requête récupère les 5 jeux de la page. Le tout est emballé dans un `LengthAwarePaginator` (résultats + total + page courante). La vue boucle dessus comme sur une Collection, et `links()` génère les liens à partir du total et de la page courante.
