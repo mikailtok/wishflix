@@ -9,9 +9,14 @@ class GameController extends Controller
     public function index()
     {
         $games = Game::all();
-        $featured = $games->firstWhere('featured', true) ?? $games->first();
+        $featured = Game::where('featured', true)->first();
+        $topRated = Game::orderByDesc('rating')->limit(6)->get();
 
-        return view('home', ['games' => $games, 'featured' => $featured]);
+        return view('home', [
+            'games' => $games,
+            'featured' => $featured,
+            'topRated' => $topRated,
+        ]);
     }
 
     public function show(int $id)
