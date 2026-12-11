@@ -8,7 +8,7 @@
     <div class="card-body">
       <h1 class="card-title text-2xl">Modifier le jeu</h1>
 
-      <form method="POST" action="{{ route('games.update', $game->id) }}" class="grid gap-3">
+      <form method="POST" action="{{ route('games.update', $game) }}" class="grid gap-3">
         @csrf
         @method('PUT')
 

@@ -70,19 +70,17 @@ class GameController extends Controller
         return redirect()->route('games.show', $game)->with('success', 'Jeu créé !');
     }
 
-    public function edit(int $id)
+    public function edit(Game $game)
     {
         return view('games.edit', [
-            'game' => Game::findOrFail($id),
+            'game' => $game,
             'categories' => Category::all(),
             'platforms' => Platform::all(),
         ]);
     }
 
-    public function update(Request $request, int $id)
+    public function update(Request $request, Game $game)
     {
-        $game = Game::findOrFail($id);
-
         $validated = $request->validate([
             'title' => ['required', 'string', 'max:150'],
             'synopsis' => ['required', 'string'],
@@ -103,9 +101,8 @@ class GameController extends Controller
         return redirect()->route('games.show', $game)->with('success', 'Jeu mis à jour !');
     }
 
-    public function destroy(int $id)
+    public function destroy(Game $game)
     {
-        $game = Game::findOrFail($id);
         $game->platforms()->detach();
         $game->delete();
 
